@@ -280,33 +280,35 @@ function vClients() {
   if (!list.length) return h + emptyState(IC.user, 'Niciun rezultat', 'Schimbă filtrul sau textul căutat.');
   h += '<div class="card" style="padding:0 var(--sp4)">' + list.map(c => {
     const k = L.classify(c, d, s, S.paid), ct = contactFor(c.name);
-    // doar facturile cu termenul depășit; cele în termen nu se afișează și nu intră în totaluri
-    const overInv = c.invoices.filter(isOver);
+    // „Cu restanțe”: doar facturile cu termenul depășit. „Toate” / „Fără telefon”: toate facturile, inclusiv cele în termen
+    const onlyOver = cfilter === 'due';
+    const overInv = onlyOver ? c.invoices.filter(isOver) : c.invoices;
+    const nOverC = c.invoices.filter(i => isOver(i) && !S.paid[i.id]).length;
     const tot = overInv.filter(i => !S.paid[i.id]).reduce((t, i) => t + i.amount, 0);
     const id = encodeURIComponent(c.name);
     const sups = S.report.suppliers.map((name, si) => {
       const inv = overInv.filter(i => i.supplier === si);
-      return { name, si, inv, total: inv.filter(i => !S.paid[i.id]).reduce((t, i) => t + i.amount, 0), sold: c.noDetail ? c.totals[si] : 0 };
+      return { name, si, inv, total: inv.filter(i => !S.paid[i.id]).reduce((t, i) => t + i.amount, 0), sold: c.noDetail ? c.totals[si] : 0, over: inv.filter(i => isOver(i) && !S.paid[i.id]).length };
     }).filter(x => x.inv.length || x.sold);
     const sev = a => a >= s.old ? 'var(--muted)' : a >= s.escal ? 'var(--bad)' : a > s.term ? 'var(--warn)' : 'inherit';
     return `<details class="cl${S.log[logKey(c.name)]?.status === 'sent' ? ' sentday' : ''}" data-k="c:${id}"><summary><div style="flex:1;min-width:0"><div style="font-weight:600;overflow-wrap:anywhere">${esc(c.name)}</div>
-      <div class="sub">${ct?.phone ? esc((ct.name || '') + ' ' + L.normPhone(ct.phone)) : '<span class="status nocontact">fără telefon</span>'}${c.noDetail ? ' · sold fără facturi detaliate' : overInv.length ? ` · ${k.due.length + k.old.length} depășite` : ' · fără restanțe'}${k.old.length ? ` · ${k.old.length} vechi` : ''}</div></div>
-      <div class="num" style="font-weight:600">${c.noDetail ? '—' : L.money(tot)}</div></summary>
+      <div class="sub">${ct?.phone ? esc((ct.name || '') + ' ' + L.normPhone(ct.phone)) : '<span class="status nocontact">fără telefon</span>'}${c.noDetail ? ' · sold fără facturi detaliate' : nOverC ? ` · ${nOverC} depășite` : ' · fără restanțe'}${k.old.length ? ` · ${k.old.length} vechi` : ''}</div></div>
+      <div class="num" style="font-weight:600">${c.noDetail ? (onlyOver ? '—' : L.money(c.totals.reduce((a, b) => a + b, 0))) : L.money(tot)}</div></summary>
       <div class="body">
         <div class="sups">${sups.map(x => {
           const open = x.inv.filter(i => !S.paid[i.id]).length;
           const head = `<span class="dot" style="background:${SCOL(x.si)}"></span><div style="flex:1;min-width:0"><div style="font-weight:600">${esc(x.name)}</div>
-            <div class="sub">${x.inv.length ? `${open} facturi depășite${x.inv.length > open ? ` · ${x.inv.length - open} achitate` : ''}` : 'sold fără facturi (vechime necunoscută)'}</div></div><div class="num" style="font-weight:600">${L.money(x.inv.length ? x.total : x.sold)}</div>`;
+            <div class="sub">${x.inv.length ? (onlyOver ? `${open} facturi depășite` : `${open} facturi · ${x.over} depășite`) + (x.inv.length > open ? ` · ${x.inv.length - open} achitate` : '') : 'sold fără facturi (vechime necunoscută)'}</div></div><div class="num" style="font-weight:600">${L.money(x.inv.length ? x.total : x.sold)}</div>`;
           if (!x.inv.length) return `<div class="sp-row"><span class="plus" aria-hidden="true" style="visibility:hidden">+</span>${head}</div>`;
           return `<details class="sp" data-k="s:${id}:${x.si}"><summary class="sp-row"><span class="plus" aria-hidden="true"></span>${head}</summary>
             <div class="inv">${x.inv.map(i => { const a = L.ageDays(i.date, d), p = !!S.paid[i.id]; return `<div class="inv-row${p ? ' paid' : ''}">
-              <div style="flex:1;min-width:0"><div class="mono">${i.id}</div><div class="sub">${L.fmtDate(i.date)} · <span style="color:${sev(a)};font-weight:600;white-space:nowrap">depășit ${a - s.term} z</span></div></div>
+              <div style="flex:1;min-width:0"><div class="mono">${i.id}</div><div class="sub">${L.fmtDate(i.date)} · <span style="color:${sev(a)};font-weight:600;white-space:nowrap">${a > s.term ? `depășit ${a - s.term} z` : `în termen · ${s.term - a} z rămase`}</span></div></div>
               <div class="num">${L.money(i.amount)}</div>
               <button class="btn sm ghost" data-act="paid" data-i="${i.id}">${p ? 'Neachitat' : 'Achitat'}</button></div>`; }).join('')}</div></details>`;
         }).join('')}</div>
         ${k.due.length ? `<div class="row" style="margin-top:var(--sp3)"><button class="btn sm" data-act="pdf-c" data-p="${id}">${IC.file}PDF detaliere facturi (${k.due.length})</button><span class="sub">facturile cu termen depășit</span></div>` : ''}
         ${c.noDetail ? '<div class="notice" style="margin-top:var(--sp3)">Raportul conține doar soldul, fără facturi. Punctul nu intră în memento și nici în totalurile de restanțe, fiindcă vârsta datoriei nu se poate calcula.</div>' : ''}
-        ${!c.noDetail && !overInv.length ? '<p class="sub" style="margin-top:var(--sp3)">Nicio factură cu termenul depășit.</p>' : ''}
+        ${!c.noDetail && !nOverC ? '<p class="sub" style="margin-top:var(--sp3)">Nicio factură cu termenul depășit.</p>' : ''}
         <div class="grid2" style="margin-top:var(--sp4)"><div class="field"><label>Persoană de contact</label><input type="text" data-cn="${id}" value="${esc(ct?.name || '')}"></div>
         <div class="field"><label>Telefon Viber</label><input type="tel" data-cp="${id}" value="${esc(ct?.phone || '')}" placeholder="069123456"></div></div>
       </div></details>`;
