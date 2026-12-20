@@ -5,7 +5,10 @@ export const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
 export const parseIso = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 export const ageDays = (invDate, today) => Math.round((parseIso(iso(today)) - parseIso(invDate)) / DAY);
 export const fmtDate = s => s.split('-').reverse().join('.');
-export const money = v => v.toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const money = v => {
+  const [i, d] = Math.abs(v).toFixed(2).split('.');
+  return (v < 0 ? '−' : '') + i.replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0') + ',' + d;
+};
 
 export const DEFAULT_SETTINGS = {
   term: 30,        // zile până la scadență

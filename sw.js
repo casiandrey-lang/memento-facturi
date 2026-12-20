@@ -1,4 +1,4 @@
-const C = 'memento-v1';
+const C = 'memento-v2';
 const CORE = ['./', 'index.html', 'parser.js', 'logic.js', 'manifest.webmanifest', 'icon.svg',
   'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs',
   'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs'];
