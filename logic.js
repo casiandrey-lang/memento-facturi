@@ -59,7 +59,7 @@ export function buildQueue(report, today, s, paid, rule) {
     if (!sel.length) continue;
     out.push({ point: c.name, invoices: sel, total: sel.reduce((t, i) => t + i.amount, 0), maxAge: Math.max(...sel.map(i => i.age)) });
   }
-  return out.sort((a, b) => b.maxAge - a.maxAge || b.total - a.total);
+  return out.sort((a, b) => a.point.localeCompare(b.point, 'ro', { sensitivity: 'base' }));
 }
 
 const MARK = ['🟦', '🟩', '🟧', '🟪', '🟥'];

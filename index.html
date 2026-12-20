@@ -352,7 +352,10 @@ function vToday() {
     if (noContact) h += `<div class="notice">${noContact} puncte nu au număr de telefon. <button class="btn sm" data-act="go" data-v="clients">Completează contactele</button></div>`;
     if (!queue.length) h += emptyState(IC.check, 'Nimic de trimis', 'Nicio factură nu atinge pragul de azi.');
     else if (!pending.length) h += `<div class="notice ok">Toate mesajele de azi au fost procesate.</div>`;
-    h += '<div class="list">' + queue.map(msgCard).join('') + '</div>';
+    if (queue.length) h += `<div class="search"><input type="text" id="qq" placeholder="Caută client în coada de azi…" value="${esc(tfilter)}" aria-label="Caută client în coada de azi"></div>`;
+    const shown = tfilter ? queue.filter(q => L.normName(q.point).includes(L.normName(tfilter))) : queue;
+    if (queue.length && !shown.length) h += emptyState(IC.user, 'Niciun client găsit', 'Schimbă textul căutat.');
+    h += '<div class="list">' + shown.map(msgCard).join('') + '</div>';
   }
   h += agingCard(all);
   return h;
@@ -397,12 +400,12 @@ function agingCard(all) {
     <div class="legend">${buckets.map((b, i) => `<span><span class="dot" style="background:${BC[i]}"></span> ${b[2]}</span>`).join('')}</div></div>`;
 }
 
-let filter = '', cfilter = 'all';
+let filter = '', cfilter = 'all', tfilter = '';
 function vClients() {
   if (!S.report) return top('Puncte și contacte') + emptyState(IC.file, 'Niciun raport încărcat', 'Lista punctelor apare după importul PDF-ului.', '<button class="btn pri" data-act="pick-pdf">Încarcă PDF</button>');
   const d = today(), s = S.settings;
   const withC = S.report.clients.filter(c => contactFor(c.name)?.phone).length;
-  let list = S.report.clients;
+  let list = [...S.report.clients].sort((a, b) => a.name.localeCompare(b.name, 'ro', { sensitivity: 'base' }));
   if (cfilter === 'nophone') list = list.filter(c => !contactFor(c.name)?.phone);
   if (cfilter === 'due') list = list.filter(c => L.classify(c, d, s, S.paid).due.length);
   if (filter) list = list.filter(c => L.normName(c.name).includes(L.normName(filter)));
@@ -622,6 +625,7 @@ document.addEventListener('click', async e => {
 
 document.addEventListener('input', e => {
   const t = e.target;
+  if (t.id === 'qq') { tfilter = t.value; const pos = t.selectionStart; render(); const q = $('#qq'); q.focus(); q.setSelectionRange(pos, pos); return; }
   if (t.id === 'q') { filter = t.value; const pos = t.selectionStart; render(); const q = $('#q'); q.focus(); q.setSelectionRange(pos, pos); return; }
   const id = t.dataset.cn || t.dataset.cp;
   if (id) { const p = decodeURIComponent(id); S.contacts[p] ||= { name: '', phone: '' }; if (t.dataset.cn) S.contacts[p].name = t.value; else S.contacts[p].phone = t.value; save(); return; }
@@ -660,7 +664,21 @@ col.onclick = () => { const c = side.classList.toggle('c'); col.setAttribute('ar
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
 
 setView(S.view || 'today');
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+// fișier primit prin „Partajează” din Telegram, Viber etc. (Web Share Target)
+(async () => {
+  if (!new URLSearchParams(location.search).has('shared')) return;
+  history.replaceState(null, '', location.pathname);
+  try {
+    const c = await caches.open('memento-share');
+    const r = await c.match('shared-report');
+    if (!r) { toast('Nu am primit niciun fișier'); return; }
+    const blob = await r.blob(); await c.delete('shared-report');
+    const name = decodeURIComponent(r.headers.get('X-Name') || 'raport.pdf');
+    if (!/pdf/i.test(blob.type) && !/\.pdf$/i.test(name)) { toast('Fișierul primit nu este PDF'); return; }
+    await loadPdf(new File([blob], name, { type: 'application/pdf' }));
+  } catch (e) { toast('Import eșuat: ' + e.message); }
+})();
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>
