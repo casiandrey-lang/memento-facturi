@@ -183,6 +183,29 @@ details.cl .body{padding:0 0 var(--sp4)}
 .reveal{animation:rise .7s var(--ease) both}
 @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.msg.sent{background:color-mix(in oklab,var(--positive) 13%,var(--glass-strong));border-color:color-mix(in oklab,var(--positive) 35%,transparent)}
+[data-theme="dark"] .msg.sent{background:color-mix(in oklab,var(--positive) 16%,var(--glass-strong))}
+details.cl.sentday>summary{background:color-mix(in oklab,var(--positive) 13%,transparent);margin:0 calc(-1 * var(--sp5));padding-left:var(--sp5);padding-right:var(--sp5)}
+.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 var(--sp3);padding:8px 12px;background:var(--glass-strong);border:1px solid var(--glass-edge);border-radius:var(--radius-control);font-size:13px}
+.crumbs button{border:0;background:none;padding:4px 2px;font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:32px}
+.crumbs b{font-weight:600;overflow-wrap:anywhere}
+.drows{display:flex;flex-direction:column}
+.drow{all:unset;box-sizing:border-box;display:grid;grid-template-columns:1fr auto 20px;grid-template-areas:"l v g" "b b g";gap:6px var(--sp3);padding:var(--sp3) 0;border-bottom:1px solid var(--rule);cursor:pointer;width:100%}
+.drow:last-child{border-bottom:0}
+.drow:hover .dn{text-decoration:underline;text-underline-offset:3px}
+.drow:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.drow .dl{grid-area:l}.drow .dn{font-weight:600;overflow-wrap:anywhere}
+.drow .dv{grid-area:v;font-family:var(--font-display);font-size:18px;font-weight:500;align-self:center;white-space:nowrap}
+.drow .dbar{grid-area:b;height:10px;background:var(--rule);border-radius:0 4px 4px 0}
+.drow .dbar span{display:block;height:100%;background:var(--ink);border-radius:0 4px 4px 0;transform-origin:left;animation:line .6s var(--ease) both}
+.drow .dgo{grid-area:g;align-self:center;font-size:20px;color:var(--ink-muted)}
+.dentry{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;background:var(--glass-strong);border:1px solid var(--glass-edge);border-radius:var(--radius-panel);box-shadow:var(--shadow-glass);padding:var(--sp5)}
+.dentry:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.stack{display:flex;gap:2px;height:14px}
+.stack span{display:block;height:100%;transform-origin:left;animation:line .6s var(--ease) both}
+.stack span:last-child{border-radius:0 4px 4px 0}
+.dleg{display:flex;flex-wrap:wrap;gap:var(--sp2) var(--sp4);margin-top:var(--sp3);font-size:13px}
+.dleg b{font-weight:600}
 .hide{display:none!important}
 </style>
 </head>
@@ -193,6 +216,7 @@ details.cl .body{padding:0 0 var(--sp4)}
     <div class="brand"><svg class="i" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg><span>Memento Plăți</span></div>
     <button class="nav" data-view="today" data-tip="Azi"><svg class="i" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg><span class="lbl">Azi</span></button>
     <button class="nav" data-view="clients" data-tip="Puncte"><svg class="i" viewBox="0 0 24 24"><path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6"/></svg><span class="lbl">Puncte și contacte</span></button>
+    <button class="nav" data-view="debt" data-tip="Datorii"><svg class="i" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="lbl">Datorii</span></button>
     <button class="nav" data-view="import" data-tip="Import"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="lbl">Import date</span></button>
     <button class="nav" data-view="settings" data-tip="Setări"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="lbl">Setări</span></button>
     <div class="sig-red" aria-hidden="true"></div><div class="spacer"></div>
@@ -203,6 +227,7 @@ details.cl .body{padding:0 0 var(--sp4)}
 <nav class="bnav" aria-label="Navigare">
   <button data-view="today"><svg class="i" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg><span>Azi <span class="badge hide" id="bcount"></span></span></button>
   <button data-view="clients"><svg class="i" viewBox="0 0 24 24"><path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6"/></svg><span>Puncte</span></button>
+  <button data-view="debt"><svg class="i" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Datorii</span></button>
   <button data-view="import"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span>Import</span></button>
   <button data-view="settings"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Setări</span></button>
 </nav>
@@ -283,7 +308,7 @@ function setView(v) {
 function render() {
   theme();
   const m = $('#main');
-  const views = { today: vToday, clients: vClients, import: vImport, settings: vSettings };
+  const views = { today: vToday, clients: vClients, debt: vDebt, import: vImport, settings: vSettings };
   const openK = [...m.querySelectorAll('details[open][data-k]')].map(x => x.dataset.k);
   m.innerHTML = (views[S.view] || vToday)();
   openK.forEach(k => { const el = m.querySelector(`details[data-k="${CSS.escape(k)}"]`); if (el) el.open = true; });
@@ -357,7 +382,7 @@ function vToday() {
     if (queue.length && !shown.length) h += emptyState(IC.user, 'Niciun client găsit', 'Schimbă textul căutat.');
     h += '<div class="list">' + shown.map(msgCard).join('') + '</div>';
   }
-  h += agingCard(all);
+  h += agingCard();
   return h;
 }
 
@@ -366,7 +391,7 @@ function msgCard(q) {
   const c = contactFor(q.point);
   const sup = [...new Set(q.invoices.map(i => i.supplier))];
   const id = encodeURIComponent(q.point);
-  return `<div class="card msg ${st ? 'done' : ''}">
+  return `<div class="card msg ${st ? (st.status === 'sent' ? 'sent' : 'done') : ''}">
     <div class="t"><div class="name">${esc(q.point)}</div><div class="amt num">${L.money(q.total)}</div></div>
     <div class="meta"><span>${q.invoices.length} facturi · max ${q.maxAge} zile</span>
       ${c?.phone ? `<span>${esc(c.name || 'contact')} · ${esc(L.normPhone(c.phone))}</span>` : '<span class="status nocontact">fără telefon</span>'}
@@ -382,22 +407,87 @@ function msgCard(q) {
     </div></div>`;
 }
 
-function agingCard(all) {
-  const s = S.settings, n = S.report.suppliers.length;
-  const buckets = [[0, s.term, 'în termen'], [s.term, s.escal, `${s.term}–${s.escal - 1} z`], [s.escal, s.old, `≥ ${s.escal} z`], [s.old, 1e9, `≥ ${s.old} z`]];
-  const inv = S.report.clients.flatMap(c => c.invoices.filter(i => !S.paid[i.id]).map(i => ({ ...i, age: L.ageDays(i.date, today()) })));
-  const BC = ['var(--line)', 'var(--warn)', 'var(--bad)', 'var(--muted)'];
-  let max = 0;
-  const rows = [...Array(n)].map((_, k) => {
-    const v = buckets.map(([a, b]) => inv.filter(i => i.supplier === k && i.age >= a && i.age < b).reduce((t, i) => t + i.amount, 0));
-    const t = v.reduce((x, y) => x + y, 0); max = Math.max(max, t); return { k, v, t };
-  });
-  const body = rows.map(r => `<div class="bar-row"><div class="lab"><span><span class="dot" style="background:${SCOL(r.k)}"></span> ${esc(S.report.suppliers[r.k])}</span><span class="num">${L.money(r.t)}</span></div>
-    <div class="bar" role="img" aria-label="${esc(S.report.suppliers[r.k])}: ${buckets.map((b, i) => `${b[2]} ${L.money(r.v[i])}`).join(', ')}" style="width:${max ? Math.max(4, r.t / max * 100) : 0}%">
-    ${r.v.map((x, i) => x ? `<span style="width:${x / r.t * 100}%;background:${BC[i]}"></span>` : '').join('')}</div></div>`).join('');
-  return `<div class="section-h"><h2>Vechimea datoriei pe furnizori</h2><span class="sub">facturi detaliate, neachitate · ${s.currency}</span></div>
-    <div class="card"><div class="bars">${body}</div>
-    <div class="legend">${buckets.map((b, i) => `<span><span class="dot" style="background:${BC[i]}"></span> ${b[2]}</span>`).join('')}</div></div>`;
+function agingCard() {
+  const B = buckets(), inv = debtInvoices(), tot = inv.reduce((t, i) => t + i.amount, 0);
+  const v = B.map(b => inv.filter(i => i.age >= b.a && i.age < b.b).reduce((t, i) => t + i.amount, 0));
+  return `<div class="section-h"><h2>Vechimea datoriei</h2><span class="sub">${S.settings.currency}</span></div>
+    <button class="card dentry" data-act="go" data-v="debt" aria-label="Deschide analiza datoriilor">
+      <div class="stack" aria-hidden="true">${v.map((x, k) => x ? `<span style="width:${x / tot * 100}%;background:${B[k].c}"></span>` : '').join('')}</div>
+      <div class="dleg">${B.map((b, k) => `<span><span class="dot" style="background:${b.c}"></span>${b.l} <b class="num">${shortMoney(v[k])}</b></span>`).join('')}</div>
+      <div class="sub" style="margin-top:8px">Deschide analiza pe furnizori, clienți și facturi →</div>
+    </button>`;
+}
+
+// ---------- Datorii: dashboard cu desfășurare pe niveluri ----------
+let drill = { b: null, s: null, c: null };
+function buckets() {
+  const s = S.settings;
+  return [
+    { l: `sub ${s.term} z`, a: 0, b: s.term, c: 'color-mix(in oklab, var(--ink) 22%, transparent)' },
+    { l: `${s.term}–${s.escal - 1} z`, a: s.term, b: s.escal, c: 'color-mix(in oklab, var(--ink) 48%, transparent)' },
+    { l: `${s.escal}–${s.old - 1} z`, a: s.escal, b: s.old, c: 'color-mix(in oklab, var(--ink) 75%, transparent)' },
+    { l: `≥ ${s.old} z`, a: s.old, b: 1e9, c: 'var(--ink)' }
+  ];
+}
+function debtInvoices() {
+  const d = today();
+  return S.report.clients.flatMap(c => c.invoices.filter(i => !S.paid[i.id]).map(i => ({ ...i, client: c.name, age: L.ageDays(i.date, d) })));
+}
+function shortMoney(v) {
+  if (v >= 1e6) return (v / 1e6).toFixed(2).replace('.', ',') + ' mil.';
+  if (v >= 1e4) return Math.round(v / 1e3) + ' mii';
+  return L.money(v);
+}
+function vDebt() {
+  if (!S.report) return top('Datorii') + emptyState(IC.file, 'Niciun raport încărcat', 'Analiza apare după importul PDF-ului.', '<button class="btn pri" data-act="pick-pdf">Încarcă PDF</button>');
+  const B = buckets(), cur = S.settings.currency, all = debtInvoices();
+  const sum = a => a.reduce((t, i) => t + i.amount, 0);
+  const nd = S.report.clients.filter(c => c.noDetail);
+  // filtrare pe nivelul curent
+  let inv = all;
+  if (drill.b != null) inv = inv.filter(i => i.age >= B[drill.b].a && i.age < B[drill.b].b);
+  if (drill.s != null) inv = inv.filter(i => i.supplier === drill.s);
+  if (drill.c != null) inv = inv.filter(i => i.client === drill.c);
+  const crumbs = [['Toate', 'root']];
+  if (drill.b != null) crumbs.push([B[drill.b].l, 'b']);
+  if (drill.s != null) crumbs.push([S.report.suppliers[drill.s], 's']);
+  if (drill.c != null) crumbs.push([drill.c, 'c']);
+  let h = top('Datorii', `Facturi neachitate, după vechime · raport din ${L.fmtDate(S.report.reportDate)}`);
+  h += `<div class="kpis">
+    <div class="card kpi"><div class="l">Total selecție</div><div class="v num">${shortMoney(sum(inv))}</div><div class="h">${cur} · ${L.money(sum(inv))}</div></div>
+    <div class="card kpi"><div class="l">Facturi</div><div class="v num">${inv.length}</div><div class="h">neachitate</div></div>
+    <div class="card kpi"><div class="l">Clienți</div><div class="v num">${new Set(inv.map(i => i.client)).size}</div><div class="h">puncte de livrare</div></div>
+    <div class="card kpi"><div class="l">Vechime maximă</div><div class="v num">${inv.length ? Math.max(...inv.map(i => i.age)) : 0}</div><div class="h">zile de la factură</div></div></div>`;
+  h += `<nav class="crumbs" aria-label="Nivel">${crumbs.map(([t, k], i) => i < crumbs.length - 1 ? `<button data-act="crumb" data-k="${k}">${esc(t)}</button><span aria-hidden="true">›</span>` : `<b aria-current="page">${esc(t)}</b>`).join('')}</nav>`;
+  let rows = [], title = '', act = '';
+  if (drill.b == null) {
+    title = 'Pe intervale de vechime'; act = 'db';
+    rows = B.map((b, k) => { const x = all.filter(i => i.age >= b.a && i.age < b.b); return { k, label: b.l, sub: `${x.length} facturi · ${new Set(x.map(i => i.client)).size} clienți`, v: sum(x), c: b.c }; });
+  } else if (drill.s == null) {
+    title = 'Pe furnizori'; act = 'ds';
+    rows = S.report.suppliers.map((n, k) => { const x = inv.filter(i => i.supplier === k); return { k, label: n, sub: `${x.length} facturi · ${new Set(x.map(i => i.client)).size} clienți`, v: sum(x) }; }).filter(r => r.v);
+  } else if (drill.c == null) {
+    title = 'Pe clienți'; act = 'dc';
+    const m = new Map(); inv.forEach(i => { const r = m.get(i.client) || { k: i.client, label: i.client, n: 0, v: 0 }; r.n++; r.v += i.amount; m.set(i.client, r); });
+    rows = [...m.values()].sort((a, b) => b.v - a.v).map(r => ({ ...r, sub: `${r.n} facturi` }));
+  }
+  if (drill.c == null) {
+    const max = Math.max(1, ...rows.map(r => r.v)), tot = rows.reduce((t, r) => t + r.v, 0);
+    h += `<div class="card"><h2>${title}</h2>${rows.length ? `<div class="drows">${rows.map((r, n) => `
+      <button class="drow reveal" style="animation-delay:${n * 40}ms" data-act="${act}" data-k="${encodeURIComponent(r.k)}" title="${esc(r.label)}: ${L.money(r.v)} ${cur}" aria-label="${esc(r.label)}, ${L.money(r.v)} ${cur}, ${r.sub}. Deschide detalierea">
+        <div class="dl"><div class="dn">${esc(r.label)}</div><div class="sub">${r.sub} · ${tot ? Math.round(r.v / tot * 100) : 0}%</div></div>
+        <div class="dv num">${L.money(r.v)}</div>
+        <div class="dbar" aria-hidden="true"><span style="width:${r.v / max * 100}%;${r.c ? 'background:' + r.c : ''}"></span></div>
+        <span class="dgo" aria-hidden="true">›</span>
+      </button>`).join('')}</div>` : '<p class="sub">Nicio factură în această selecție.</p>'}</div>`;
+  } else {
+    const list = inv.sort((a, b) => a.date.localeCompare(b.date));
+    h += `<div class="card"><h2>Facturi</h2><table><thead><tr><th>Factura</th><th>Data</th><th class="r">Zile</th><th class="r">Suma</th></tr></thead><tbody>
+      ${list.map(i => `<tr><td class="mono" style="color:var(--ink)">${i.id}</td><td>${L.fmtDate(i.date)}</td><td class="r num">${i.age}</td><td class="r num">${L.money(i.amount)}</td></tr>`).join('')}</tbody></table>
+      <div class="row" style="margin-top:var(--sp4)"><button class="btn sm" data-act="pdf-d">${IC.file}PDF pentru client</button></div></div>`;
+  }
+  if (nd.length && drill.b == null) h += `<div class="notice" style="margin-top:var(--sp4)">${nd.length} puncte au doar sold, fără facturi (${L.money(nd.reduce((t, c) => t + c.totals.reduce((a, b) => a + b, 0), 0))} ${cur}). Nu pot fi repartizate pe vechime și nu apar mai sus.</div>`;
+  return h;
 }
 
 let filter = '', cfilter = 'all', tfilter = '';
@@ -420,7 +510,7 @@ function vClients() {
     const id = encodeURIComponent(c.name);
     const sups = S.report.suppliers.map((name, si) => ({ name, si, total: c.totals[si], inv: c.invoices.filter(i => i.supplier === si) })).filter(x => x.total || x.inv.length);
     const sev = a => a >= s.old ? 'var(--muted)' : a >= s.escal ? 'var(--bad)' : a >= s.term ? 'var(--warn)' : 'inherit';
-    return `<details class="cl" data-k="c:${id}"><summary><div style="flex:1;min-width:0"><div style="font-weight:600;overflow-wrap:anywhere">${esc(c.name)}</div>
+    return `<details class="cl${S.log[logKey(c.name)]?.status === 'sent' ? ' sentday' : ''}" data-k="c:${id}"><summary><div style="flex:1;min-width:0"><div style="font-weight:600;overflow-wrap:anywhere">${esc(c.name)}</div>
       <div class="sub">${ct?.phone ? esc((ct.name || '') + ' ' + L.normPhone(ct.phone)) : '<span class="status nocontact">fără telefon</span>'}${c.noDetail ? ' · fără facturi detaliate în raport' : ` · ${k.due.length} depășite`}${k.old.length ? ` · ${k.old.length} vechi` : ''}</div></div>
       <div class="num" style="font-weight:600">${L.money(tot)}</div></summary>
       <div class="body">
@@ -596,6 +686,11 @@ document.addEventListener('click', async e => {
     case 'preview': { const q = findQ(p); if (q) preview(q); break; }
     case 'pdf-q': { const q = findQ(p); if (q) sendPdf(q.point, q.invoices); break; }
     case 'pdf-c': { const c = S.report.clients.find(x => x.name === p); if (c) sendPdf(c.name, L.classify(c, today(), S.settings, S.paid).due); break; }
+    case 'db': drill = { b: +decodeURIComponent(b.dataset.k), s: null, c: null }; render(); scrollTo(0, 0); break;
+    case 'ds': drill.s = +decodeURIComponent(b.dataset.k); render(); scrollTo(0, 0); break;
+    case 'dc': drill.c = decodeURIComponent(b.dataset.k); render(); scrollTo(0, 0); break;
+    case 'crumb': { const k = b.dataset.k; if (k === 'root') drill = { b: null, s: null, c: null }; else if (k === 'b') drill = { ...drill, s: null, c: null }; else if (k === 's') drill.c = null; render(); break; }
+    case 'pdf-d': { const B = buckets(); const inv = debtInvoices().filter(i => i.client === drill.c && i.supplier === drill.s && i.age >= B[drill.b].a && i.age < B[drill.b].b); sendPdf(drill.c, inv); break; }
     case 'sent': mark(p, 'sent'); break;
     case 'skip': {
       const o = sheet(`<h2>Omiți trimiterea de azi?</h2><p class="sub">${esc(p)}</p><p class="sub">Mesajul dispare din coada de azi. Facturile rămân și intră din nou la următoarea zi de trimitere.</p>
