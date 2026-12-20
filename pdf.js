@@ -1,9 +1,8 @@
 // Detalierea facturilor unui punct, în PDF (la cererea clientului).
 import { money, fmtDate, iso, parseIso } from './logic.js';
 
-const CDN = 'https://cdn.jsdelivr.net/npm/';
-const JSPDF = CDN + 'jspdf@2.5.2/dist/jspdf.umd.min.js';
-const FONT = CDN + 'dejavu-fonts-ttf@2.37.3/ttf/';
+const JSPDF = './vendor/jspdf.umd.min.js';
+const FONT = './vendor/fonts/';
 let fonts = null;
 
 function loadScript(src) {
@@ -46,7 +45,7 @@ export async function makeInvoicePdf({ point, invoices, suppliers, settings, rep
     doc.setFont('DV', 'bold'); doc.setFontSize(11); doc.setTextColor(17);
     doc.text(suppliers[k], M, y); doc.text(`${money(sub)} ${cur}`, R, y, { align: 'right' }); y += 3; rule(0.4, 17); y += 5;
     doc.setFont('DV', 'bold'); doc.setFontSize(7.5); doc.setTextColor(90);
-    doc.text('FACTURA', M, y); doc.text('DATA', M + 60, y); doc.text('SCADENȚA', M + 95, y); doc.text(`SUMA, ${cur}`, R, y, { align: 'right' }); y += 2.5; rule(); y += 5;
+    doc.text('FACTURA', M, y); doc.text('DATA', M + 60, y); doc.text('ACHITARE PÂNĂ LA', M + 95, y); doc.text(`SUMA, ${cur}`, R, y, { align: 'right' }); y += 2.5; rule(); y += 5;
     doc.setFont('DV', 'normal'); doc.setFontSize(9.5); doc.setTextColor(17);
     for (const i of list) {
       need(7);

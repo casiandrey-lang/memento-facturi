@@ -1,7 +1,6 @@
-const C = 'memento-v4';
-const CORE = ['./', 'index.html', 'parser.js', 'logic.js', 'pdf.js', 'manifest.webmanifest', 'icon.svg',
-  'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs',
-  'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs'];
+const C = 'memento-v5';
+const CORE = ['./', 'index.html', 'app.js', 'store.js', 'parser.js', 'logic.js', 'pdf.js', 'manifest.webmanifest', 'icon.svg',
+  'vendor/fonts/fonts.css', 'vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => Promise.allSettled(CORE.map(u => c.add(u)))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
@@ -19,6 +18,6 @@ self.addEventListener('fetch', e => {
     })());
     return;
   }
-  if (e.request.method !== 'GET' || e.request.url.includes('api.telegram.org')) return;
+  if (e.request.method !== 'GET' || u.origin !== self.location.origin) return;
   e.respondWith(fetch(e.request).then(r => { const cp = r.clone(); if (r.ok) caches.open(C).then(c => c.put(e.request, cp)); return r; }).catch(() => caches.match(e.request)));
 });

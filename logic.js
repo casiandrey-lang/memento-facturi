@@ -11,12 +11,13 @@ export const money = v => {
 };
 
 export const DEFAULT_SETTINGS = {
-  term: 30,        // zile până la scadență
+  term: 30,        // termen de plată, zile calendaristice; restanța începe în ziua term+1
   escal: 45,       // de la această vârstă: și miercuri
   old: 180,        // de la această vârstă: exclus din memento (restanță veche)
   monday: 1, wednesday: 3,
   currency: 'MDL',
   sign: '',
+  keepDays: 180,   // păstrare jurnal trimiteri
   tgToken: '', tgChat: ''
 };
 
@@ -42,7 +43,7 @@ export function classify(client, today, s, paid) {
     const age = ageDays(inv.date, today);
     const x = { ...inv, age, overdue: age - s.term };
     if (age >= s.old) old.push(x);
-    else if (age >= s.term) due.push(x);
+    else if (age > s.term) due.push(x);
     else notYet.push(x);
   }
   return { due, old, notYet };
@@ -51,13 +52,13 @@ export function classify(client, today, s, paid) {
 // Coada zilei: un mesaj per punct
 export function buildQueue(report, today, s, paid, rule) {
   if (!report || !rule) return [];
-  const min = rule === 'wed' ? s.escal : s.term;
+  const min = rule === 'wed' ? s.escal : s.term + 1;
   const out = [];
   for (const c of report.clients) {
     const { due } = classify(c, today, s, paid);
     const sel = due.filter(i => i.age >= min).sort((a, b) => a.supplier - b.supplier || a.date.localeCompare(b.date));
     if (!sel.length) continue;
-    out.push({ point: c.name, invoices: sel, total: sel.reduce((t, i) => t + i.amount, 0), maxAge: Math.max(...sel.map(i => i.age)) });
+    out.push({ point: c.name, invoices: sel, total: sel.reduce((t, i) => t + i.amount, 0), maxAge: Math.max(...sel.map(i => i.age)), maxOver: Math.max(...sel.map(i => i.age - s.term)) });
   }
   return out.sort((a, b) => a.point.localeCompare(b.point, 'ro', { sensitivity: 'base' }));
 }
@@ -115,3 +116,5 @@ export function parseCsv(text) {
 }
 
 export const normName = s => s.toLowerCase().replace(/[^a-z0-9ăâîșşțţа-я]/gi, '');
+
+export const overdueDays = (invDate, today, s) => Math.max(0, ageDays(invDate, today) - s.term);
