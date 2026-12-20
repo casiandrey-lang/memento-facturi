@@ -513,12 +513,22 @@ document.addEventListener('visibilitychange', () => {
 async function sendPdf(point, invoices) {
   if (!invoices?.length) { toast('Nicio factură depășită pentru acest punct'); return; }
   toast('Generez PDF-ul…');
-  try {
-    const file = await makeInvoicePdf({ point, invoices, suppliers: S.report.suppliers, settings: S.settings, reportDate: S.report.reportDate });
-    if (navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: file.name }); } catch (e) { if (e.name !== 'AbortError') throw e; }
-    } else { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); toast('PDF descărcat: ' + file.name); }
-  } catch (e) { toast('PDF eșuat: ' + e.message); }
+  let file;
+  try { file = await makeInvoicePdf({ point, invoices, suppliers: S.report.suppliers, settings: S.settings, reportDate: S.report.reportDate }); }
+  catch (e) { toast('PDF eșuat: ' + e.message); return; }
+  if (navigator.canShare?.({ files: [file] })) {
+    // partajarea cere un click proaspăt: fișierul se trimite direct, fără să fie salvat pe telefon
+    const o = sheet(`<h2>PDF gata</h2><p class="sub">${esc(point)}</p><p class="sub">Apasă „Trimite”, apoi alege Viber și clientul. Fișierul nu se salvează pe telefon.</p>
+      <div class="row" style="margin-top:var(--sp4)"><button class="btn pri" data-share>${IC.file}Trimite PDF</button><button class="btn" data-close>Renunță</button></div>`);
+    o.querySelector('[data-share]').onclick = async () => {
+      try { await navigator.share({ files: [file], title: file.name }); o.remove(); }
+      catch (e) { if (e.name !== 'AbortError') toast('Partajare eșuată: ' + e.message); }
+    };
+  } else {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+    toast('Acest browser nu permite partajarea directă: PDF descărcat');
+  }
 }
 
 function mark(p, status) { S.log[logKey(p)] = { status, at: new Date().toISOString() }; save(); render(); }
