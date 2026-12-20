@@ -72,18 +72,16 @@ export function buildMessage(item, suppliers, contact, s) {
   L.push(`*${item.point}*`);
   const by = {};
   item.invoices.forEach(i => (by[i.supplier] ||= []).push(i));
+  L.push('');
   for (const k of Object.keys(by).map(Number).sort((a, b) => a - b)) {
     const list = by[k];
     const sub = list.reduce((t, i) => t + i.amount, 0);
-    L.push('');
     L.push(`${MARK[k % MARK.length]} *${suppliers[k]}* — ${money(sub)} ${s.currency}`);
-    list.forEach(i => L.push(`   • ${i.id} din ${fmtDate(i.date)} — ${money(i.amount)} ${s.currency} (depășit ${i.overdue} zile)`));
   }
   L.push('');
-  L.push(`*Total de achitat: ${money(item.total)} ${s.currency}*`);
-  L.push('');
-  L.push('Vă rugăm să efectuați plata. Dacă ați achitat deja, vă rugăm să ignorați acest mesaj.');
-  L.push(`Cu stimă${s.sign ? ',\n' + s.sign : '.'}`);
+  L.push('Vă rugăm să efectuați achitarea.');
+  L.push('Vânzări mari în continuare!');
+  if (s.sign) L.push(s.sign);
   return L.join('\n');
 }
 
