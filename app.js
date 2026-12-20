@@ -196,15 +196,14 @@ let drill = { b: null, s: null, c: null };
 function buckets() {
   const s = S.settings;
   return [
-    { l: `în termen (≤ ${s.term} z)`, a: 0, b: s.term + 1, c: 'color-mix(in oklab, var(--ink) 22%, transparent)' },
-    { l: `${s.term + 1}–${s.escal - 1} z`, a: s.term + 1, b: s.escal, c: 'color-mix(in oklab, var(--ink) 48%, transparent)' },
+    { l: `${s.term + 1}–${s.escal - 1} z`, a: s.term + 1, b: s.escal, c: 'color-mix(in oklab, var(--ink) 35%, transparent)' },
     { l: `${s.escal}–${s.old - 1} z`, a: s.escal, b: s.old, c: 'color-mix(in oklab, var(--ink) 75%, transparent)' },
     { l: `≥ ${s.old} z`, a: s.old, b: 1e9, c: 'var(--ink)' }
   ];
 }
 function debtInvoices() {
   const d = today();
-  return S.report.clients.flatMap(c => c.invoices.filter(i => !S.paid[i.id]).map(i => ({ ...i, client: c.name, age: L.ageDays(i.date, d) })));
+  return S.report.clients.flatMap(c => c.invoices.filter(i => !S.paid[i.id]).map(i => ({ ...i, client: c.name, age: L.ageDays(i.date, d) }))).filter(i => i.age > S.settings.term);
 }
 function shortMoney(v) {
   if (v >= 1e6) return (v / 1e6).toFixed(2).replace('.', ',') + ' mil.';
@@ -225,9 +224,9 @@ function vDebt() {
   if (drill.b != null) crumbs.push([B[drill.b].l, 'b']);
   if (drill.s != null) crumbs.push([S.report.suppliers[drill.s], 's']);
   if (drill.c != null) crumbs.push([drill.c, 'c']);
-  let h = top('Datorii', `Facturi neachitate, după vechime · raport din ${L.fmtDate(S.report.reportDate)}`);
+  let h = top('Datorii', `Doar facturi cu termenul depășit (din ziua ${S.settings.term + 1}) · raport din ${L.fmtDate(S.report.reportDate)}`);
   h += `<div class="kpis">
-    <div class="card kpi"><div class="l">Total selecție</div><div class="v num">${shortMoney(sum(inv))}</div><div class="h">${cur} · ${L.money(sum(inv))}</div></div>
+    <div class="card kpi"><div class="l">Restanțe selecție</div><div class="v num">${shortMoney(sum(inv))}</div><div class="h">${cur} · ${L.money(sum(inv))}</div></div>
     <div class="card kpi"><div class="l">Facturi</div><div class="v num">${inv.length}</div><div class="h">neachitate</div></div>
     <div class="card kpi"><div class="l">Clienți</div><div class="v num">${new Set(inv.map(i => i.client)).size}</div><div class="h">puncte de livrare</div></div>
     <div class="card kpi"><div class="l">Depășire maximă</div><div class="v num">${inv.length ? Math.max(0, ...inv.map(i => i.age - S.settings.term)) : 0}</div><div class="h">zile peste termen</div></div></div>`;
@@ -270,37 +269,44 @@ function vClients() {
   const withC = S.report.clients.filter(c => contactFor(c.name)?.phone).length;
   let list = [...S.report.clients].sort((a, b) => a.name.localeCompare(b.name, 'ro', { sensitivity: 'base' }));
   if (cfilter === 'nophone') list = list.filter(c => !contactFor(c.name)?.phone);
-  if (cfilter === 'due') list = list.filter(c => L.classify(c, d, s, S.paid).due.length);
+  const isOver = i => L.ageDays(i.date, d) > s.term;
+  if (cfilter === 'due') list = list.filter(c => c.invoices.some(i => isOver(i) && !S.paid[i.id]));
   if (filter) list = list.filter(c => L.normName(c.name).includes(L.normName(filter)));
-  let h = top('Puncte și contacte', `${S.report.clients.length} puncte · ${withC} cu telefon`);
+  const nOver = S.report.clients.filter(c => c.invoices.some(i => isOver(i) && !S.paid[i.id])).length;
+  let h = top('Puncte și contacte', `${S.report.clients.length} puncte · ${nOver} cu restanțe · ${withC} cu telefon`);
   h += `<div class="search"><input type="text" id="q" placeholder="Caută punct…" value="${esc(filter)}" aria-label="Caută punct"></div>
     <div class="row" style="margin-bottom:var(--sp3)"><div class="seg" role="group" aria-label="Filtru">
     ${[['all', 'Toate'], ['due', 'Cu restanțe'], ['nophone', 'Fără telefon']].map(([k, l]) => `<button data-act="cf" data-k="${k}" aria-pressed="${cfilter === k}">${l}</button>`).join('')}</div></div>`;
   if (!list.length) return h + emptyState(IC.user, 'Niciun rezultat', 'Schimbă filtrul sau textul căutat.');
   h += '<div class="card" style="padding:0 var(--sp4)">' + list.map(c => {
     const k = L.classify(c, d, s, S.paid), ct = contactFor(c.name);
-    const tot = c.totals.reduce((a, b) => a + b, 0);
+    // doar facturile cu termenul depășit; cele în termen nu se afișează și nu intră în totaluri
+    const overInv = c.invoices.filter(isOver);
+    const tot = overInv.filter(i => !S.paid[i.id]).reduce((t, i) => t + i.amount, 0);
     const id = encodeURIComponent(c.name);
-    const sups = S.report.suppliers.map((name, si) => ({ name, si, total: c.totals[si], inv: c.invoices.filter(i => i.supplier === si) })).filter(x => x.total || x.inv.length);
+    const sups = S.report.suppliers.map((name, si) => {
+      const inv = overInv.filter(i => i.supplier === si);
+      return { name, si, inv, total: inv.filter(i => !S.paid[i.id]).reduce((t, i) => t + i.amount, 0), sold: c.noDetail ? c.totals[si] : 0 };
+    }).filter(x => x.inv.length || x.sold);
     const sev = a => a >= s.old ? 'var(--muted)' : a >= s.escal ? 'var(--bad)' : a > s.term ? 'var(--warn)' : 'inherit';
     return `<details class="cl${S.log[logKey(c.name)]?.status === 'sent' ? ' sentday' : ''}" data-k="c:${id}"><summary><div style="flex:1;min-width:0"><div style="font-weight:600;overflow-wrap:anywhere">${esc(c.name)}</div>
-      <div class="sub">${ct?.phone ? esc((ct.name || '') + ' ' + L.normPhone(ct.phone)) : '<span class="status nocontact">fără telefon</span>'}${c.noDetail ? ' · fără facturi detaliate în raport' : ` · ${k.due.length} depășite`}${k.old.length ? ` · ${k.old.length} vechi` : ''}</div></div>
-      <div class="num" style="font-weight:600">${L.money(tot)}</div></summary>
+      <div class="sub">${ct?.phone ? esc((ct.name || '') + ' ' + L.normPhone(ct.phone)) : '<span class="status nocontact">fără telefon</span>'}${c.noDetail ? ' · sold fără facturi detaliate' : overInv.length ? ` · ${k.due.length + k.old.length} depășite` : ' · fără restanțe'}${k.old.length ? ` · ${k.old.length} vechi` : ''}</div></div>
+      <div class="num" style="font-weight:600">${c.noDetail ? '—' : L.money(tot)}</div></summary>
       <div class="body">
         <div class="sups">${sups.map(x => {
-          const open = x.inv.filter(i => !S.paid[i.id]);
-          const over = open.filter(i => L.ageDays(i.date, d) > s.term).length;
+          const open = x.inv.filter(i => !S.paid[i.id]).length;
           const head = `<span class="dot" style="background:${SCOL(x.si)}"></span><div style="flex:1;min-width:0"><div style="font-weight:600">${esc(x.name)}</div>
-            <div class="sub">${x.inv.length ? `${x.inv.length} facturi${over ? ` · ${over} depășite` : ''}` : 'doar sold, fără facturi'}</div></div><div class="num" style="font-weight:600">${L.money(x.total)}</div>`;
+            <div class="sub">${x.inv.length ? `${open} facturi depășite${x.inv.length > open ? ` · ${x.inv.length - open} achitate` : ''}` : 'sold fără facturi (vechime necunoscută)'}</div></div><div class="num" style="font-weight:600">${L.money(x.inv.length ? x.total : x.sold)}</div>`;
           if (!x.inv.length) return `<div class="sp-row"><span class="plus" aria-hidden="true" style="visibility:hidden">+</span>${head}</div>`;
           return `<details class="sp" data-k="s:${id}:${x.si}"><summary class="sp-row"><span class="plus" aria-hidden="true"></span>${head}</summary>
             <div class="inv">${x.inv.map(i => { const a = L.ageDays(i.date, d), p = !!S.paid[i.id]; return `<div class="inv-row${p ? ' paid' : ''}">
-              <div style="flex:1;min-width:0"><div class="mono">${i.id}</div><div class="sub">${L.fmtDate(i.date)} · <span style="color:${sev(a)};font-weight:600;white-space:nowrap">${a > s.term ? `depășit ${a - s.term} z` : `în termen · ${s.term - a} z rămase`}</span></div></div>
+              <div style="flex:1;min-width:0"><div class="mono">${i.id}</div><div class="sub">${L.fmtDate(i.date)} · <span style="color:${sev(a)};font-weight:600;white-space:nowrap">depășit ${a - s.term} z</span></div></div>
               <div class="num">${L.money(i.amount)}</div>
               <button class="btn sm ghost" data-act="paid" data-i="${i.id}">${p ? 'Neachitat' : 'Achitat'}</button></div>`; }).join('')}</div></details>`;
         }).join('')}</div>
         ${k.due.length ? `<div class="row" style="margin-top:var(--sp3)"><button class="btn sm" data-act="pdf-c" data-p="${id}">${IC.file}PDF detaliere facturi (${k.due.length})</button><span class="sub">facturile cu termen depășit</span></div>` : ''}
-        ${c.noDetail ? '<div class="notice" style="margin-top:var(--sp3)">Raportul conține doar soldul, fără facturi. Punctul nu intră în memento, fiindcă vârsta datoriei nu se poate calcula.</div>' : ''}
+        ${c.noDetail ? '<div class="notice" style="margin-top:var(--sp3)">Raportul conține doar soldul, fără facturi. Punctul nu intră în memento și nici în totalurile de restanțe, fiindcă vârsta datoriei nu se poate calcula.</div>' : ''}
+        ${!c.noDetail && !overInv.length ? '<p class="sub" style="margin-top:var(--sp3)">Nicio factură cu termenul depășit.</p>' : ''}
         <div class="grid2" style="margin-top:var(--sp4)"><div class="field"><label>Persoană de contact</label><input type="text" data-cn="${id}" value="${esc(ct?.name || '')}"></div>
         <div class="field"><label>Telefon Viber</label><input type="tel" data-cp="${id}" value="${esc(ct?.phone || '')}" placeholder="069123456"></div></div>
       </div></details>`;
