@@ -67,8 +67,6 @@ function currentQueue() {
   const forced = S.forceRule?.date === todayIso() ? S.forceRule.rule : null;
   const rule = forced || L.dayRule(d, S.settings);
   const queue = L.mergeNetworks(L.buildQueue(S.report, d, S.settings, S.paid, rule), networks(), S.netMode || {});
-  // câte puncte ale rețelei nu au deloc facturi cu termen depășit
-  queue.forEach(q => { if (q.isNet) q.cleanPoints = networks().get(q.netKey).points.filter(pt => { const c = S.report.clients.find(x => x.name === pt); return c && !q.points.includes(pt) && !c.noDetail && !c.invoices.some(i => !S.paid[i.id] && L.ageDays(i.date, d) > S.settings.term); }).length; });
   return { rule, forced: !!forced, queue };
 }
 let netCache = null;

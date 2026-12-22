@@ -71,9 +71,7 @@ export function buildMessage(item, suppliers, contact, s) {
   L.push('');
   if (item.isNet) {
     L.push(`Vă reamintim despre facturile cu termen de plată depășit pentru rețeaua:`);
-    const x = item.cleanPoints || 0;
-    const rest = x === 1 ? ', pentru celălalt punct de livrare facturi cu termen depășit nu aveți' : x > 1 ? `, pentru alte ${x} puncte de livrare facturi cu termen depășit nu aveți` : '';
-    L.push(`*${item.label}* — ${item.points.length} ${item.points.length === 1 ? 'punct' : 'puncte'} de livrare${rest}.`);
+    L.push(`*${item.label}* — ${item.points.length} ${item.points.length === 1 ? 'punct' : 'puncte'} de livrare`);
   } else {
     L.push(`Vă reamintim despre facturile cu termen de plată depășit pentru punctul:`);
     L.push(`*${item.point}*`);
