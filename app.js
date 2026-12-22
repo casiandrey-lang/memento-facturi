@@ -23,7 +23,7 @@ const IC = {
 };
 
 // ---------- stare (criptată) ----------
-const blank = () => ({ report: null, contacts: {}, paid: {}, log: {}, settings: { ...L.DEFAULT_SETTINGS }, theme: null, view: 'today', forceRule: null });
+const blank = () => ({ report: null, contacts: {}, paid: {}, log: {}, settings: { ...L.DEFAULT_SETTINGS }, theme: null, view: 'today', forceRule: null, netMode: {} });
 const normalize = s => ({ ...blank(), ...s, settings: { ...L.DEFAULT_SETTINGS, ...(s?.settings || {}) } });
 let S = blank();
 let SESSION = null; // { key, salt } — doar în memorie
@@ -66,8 +66,11 @@ function currentQueue() {
   const d = today();
   const forced = S.forceRule?.date === todayIso() ? S.forceRule.rule : null;
   const rule = forced || L.dayRule(d, S.settings);
-  return { rule, forced: !!forced, queue: L.buildQueue(S.report, d, S.settings, S.paid, rule) };
+  return { rule, forced: !!forced, queue: L.mergeNetworks(L.buildQueue(S.report, d, S.settings, S.paid, rule), networks(), S.netMode || {}) };
 }
+let netCache = null;
+function networks() { if (!netCache || netCache.r !== S.report) netCache = { r: S.report, m: L.buildNetworks(S.report) }; return netCache.m; }
+const qLabel = q => q.label || q.point;
 const logKey = p => todayIso() + '|' + p;
 
 // ---------- randare ----------
@@ -151,7 +154,7 @@ function vToday() {
     if (!queue.length) h += emptyState(IC.check, 'Nimic de trimis', 'Nicio factură nu atinge pragul de azi.');
     else if (!pending.length) h += `<div class="notice ok">Toate mesajele de azi au fost procesate.</div>`;
     if (queue.length) h += `<div class="search"><input type="text" id="qq" placeholder="Caută client în coada de azi…" value="${esc(tfilter)}" aria-label="Caută client în coada de azi"></div>`;
-    const shown = tfilter ? queue.filter(q => L.normName(q.point).includes(L.normName(tfilter))) : queue;
+    const shown = tfilter ? queue.filter(q => L.normName(qLabel(q) + ' ' + (q.points || []).join(' ')).includes(L.normName(tfilter))) : queue;
     if (queue.length && !shown.length) h += emptyState(IC.user, 'Niciun client găsit', 'Schimbă textul căutat.');
     h += '<div class="list">' + shown.map(msgCard).join('') + '</div>';
   }
@@ -165,11 +168,12 @@ function msgCard(q) {
   const sup = [...new Set(q.invoices.map(i => i.supplier))];
   const id = encodeURIComponent(q.point);
   return `<div class="card msg ${st ? (st.status === 'sent' ? 'sent' : 'done') : ''}">
-    <div class="t"><div class="name">${esc(q.point)}</div><div class="amt num">${L.money(q.total)}</div></div>
+    <div class="t"><div class="name">${esc(qLabel(q))}${q.isNet ? `<div class="sub">Rețea · ${q.points.length} din ${q.netSize} puncte cu restanțe</div>` : ''}</div><div class="amt num">${L.money(q.total)}</div></div>
     <div class="meta"><span>${q.invoices.length} facturi · depășit până la ${q.maxOver} z</span>
       ${c?.phone ? `<span>${esc(c.name || 'contact')} · ${esc(L.normPhone(c.phone))}</span>` : '<span class="status nocontact">fără telefon</span>'}
       ${st ? `<span class="status ${st.status === 'sent' ? 'sent' : 'skip'}">${st.status === 'sent' ? 'trimis' : 'omis'}</span>` : ''}</div>
     <div class="chips">${sup.map(i => `<span class="chip"><span class="dot" style="background:${SCOL(i)}"></span>${esc(S.report.suppliers[i])}</span>`).join('')}</div>
+    ${q.netKey && !st ? `<label class="netsw"><input type="checkbox" data-net="${encodeURIComponent(q.netKey)}" ${q.isNet ? 'checked' : ''}> Mesaj comun pe rețea${q.isNet ? '' : ` (${esc(networks().get(q.netKey)?.name || '')})`}</label>` : ''}
     <div class="acts">
       ${st ? `<button class="btn sm" data-act="undo" data-p="${id}">${IC.undo}Anulează marcajul</button>` : `
       <button class="btn sm viber" data-act="viber" data-p="${id}" ${c?.phone ? '' : 'disabled'}>Viber</button>
@@ -277,6 +281,30 @@ function vClients() {
   h += `<div class="search"><input type="text" id="q" placeholder="Caută punct…" value="${esc(filter)}" aria-label="Caută punct"></div>
     <div class="row" style="margin-bottom:var(--sp3)"><div class="seg" role="group" aria-label="Filtru">
     ${[['all', 'Toate'], ['due', 'Cu restanțe'], ['nophone', 'Fără telefon']].map(([k, l]) => `<button data-act="cf" data-k="${k}" aria-pressed="${cfilter === k}">${l}</button>`).join('')}</div></div>`;
+  // rețele (client cu mai multe puncte, un singur responsabil)
+  const unpaidOver = c => c.invoices.filter(i => isOver(i) && !S.paid[i.id]);
+  let nets = [...networks().values()].sort((a, b) => a.name.localeCompare(b.name, 'ro', { sensitivity: 'base' }));
+  const ptsOf = n => n.points.map(pt => S.report.clients.find(x => x.name === pt)).filter(Boolean);
+  if (cfilter === 'due') nets = nets.filter(n => ptsOf(n).some(c => unpaidOver(c).length));
+  if (cfilter === 'nophone') nets = nets.filter(n => !S.contacts[n.key]?.phone);
+  if (filter) nets = nets.filter(n => L.normName(n.name + ' ' + n.points.join(' ')).includes(L.normName(filter)));
+  if (nets.length) {
+    h += `<div class="section-h"><h2>Rețele · ${nets.length}</h2><span class="sub">mesaj și PDF comun</span></div><div class="card" style="padding:0 var(--sp4);margin-bottom:var(--sp3)">` + nets.map(n => {
+      const pts = ptsOf(n), ct = S.contacts[n.key], id = encodeURIComponent(n.key), on = S.netMode?.[n.key] !== false;
+      const sumOf = c => (cfilter === 'due' ? unpaidOver(c) : c.invoices.filter(i => !S.paid[i.id])).reduce((t, i) => t + i.amount, 0);
+      const tot = pts.reduce((t, c) => t + sumOf(c), 0), nOv = pts.reduce((t, c) => t + unpaidOver(c).length, 0);
+      return `<details class="cl" data-k="n:${id}"><summary><div style="flex:1;min-width:0"><div style="font-weight:600;overflow-wrap:anywhere">${esc(n.name)}</div>
+        <div class="sub">${ct?.phone ? esc((ct.name || '') + ' ' + L.normPhone(ct.phone)) : '<span class="status nocontact">fără telefon</span>'} · ${n.points.length} puncte · ${nOv ? nOv + ' depășite' : 'fără restanțe'}${on ? '' : ' · mod per punct'}</div></div>
+        <div class="num" style="font-weight:600">${L.money(tot)}</div></summary>
+        <div class="body">
+          <label class="netsw"><input type="checkbox" data-net="${id}" ${on ? 'checked' : ''}> Mesaj comun pe rețea (debifat = mesaje separate pe fiecare punct)</label>
+          <div class="sups">${pts.map(c => `<div class="sp-row" style="cursor:default"><div style="flex:1;min-width:0"><div style="overflow-wrap:anywhere">${esc(c.name.slice(n.name.length).replace(/^[\s\/,]+/, '') || c.name)}</div><div class="sub">${unpaidOver(c).length} depășite</div></div><div class="num">${L.money(sumOf(c))}</div></div>`).join('')}</div>
+          ${nOv ? `<div class="row" style="margin-top:var(--sp3)"><button class="btn sm" data-act="pdf-n" data-p="${id}">${IC.file}PDF rețea (${nOv} facturi)</button></div>` : ''}
+          <div class="grid2" style="margin-top:var(--sp4)"><div class="field"><label>Responsabil rețea</label><input type="text" data-cn="${id}" value="${esc(ct?.name || '')}"></div>
+          <div class="field"><label>Telefon Viber (rețea)</label><input type="tel" data-cp="${id}" value="${esc(ct?.phone || '')}" placeholder="069123456"></div></div>
+        </div></details>`;
+    }).join('') + '</div><div class="section-h"><h2>Puncte de livrare</h2></div>';
+  }
   if (!list.length) return h + emptyState(IC.user, 'Niciun rezultat', 'Schimbă filtrul sau textul căutat.');
   h += '<div class="card" style="padding:0 var(--sp4)">' + list.map(c => {
     const k = L.classify(c, d, s, S.paid), ct = contactFor(c.name);
@@ -388,11 +416,12 @@ document.addEventListener('visibilitychange', () => {
   }, 350);
 });
 
-async function sendPdf(point, invoices) {
+function pdfFor(q) { sendPdf(qLabel(q), q.invoices, q.isNet ? `Rețea · ${q.points.length} ${q.points.length === 1 ? 'punct' : 'puncte'} de livrare` : ''); }
+async function sendPdf(point, invoices, note = '') {
   if (!invoices?.length) { toast('Nicio factură depășită pentru acest punct'); return; }
   toast('Generez PDF-ul…');
   let file;
-  try { file = await makeInvoicePdf({ point, invoices, suppliers: S.report.suppliers, settings: S.settings, reportDate: S.report.reportDate }); }
+  try { file = await makeInvoicePdf({ point, invoices, suppliers: S.report.suppliers, settings: S.settings, reportDate: S.report.reportDate, note }); }
   catch (e) { toast('PDF eșuat: ' + e.message); return; }
   if (navigator.canShare?.({ files: [file] })) {
     // partajarea cere un click proaspăt: fișierul se trimite direct, fără să fie salvat pe telefon
@@ -413,7 +442,7 @@ function mark(p, status) { S.log[logKey(p)] = { status, at: new Date().toISOStri
 
 function preview(q) {
   const c = contactFor(q.point);
-  const o = sheet(`<h2>${esc(q.point)}</h2><div class="sub">${c?.phone ? esc((c.name || '') + ' · ' + L.normPhone(c.phone)) : 'Fără telefon'}</div>
+  const o = sheet(`<h2>${esc(qLabel(q))}</h2><div class="sub">${c?.phone ? esc((c.name || '') + ' · ' + L.normPhone(c.phone)) : 'Fără telefon'}</div>
     <pre class="preview">${esc(textFor(q))}</pre>
     <div class="row" style="margin-top:var(--sp4)">
       ${c?.phone ? '<button class="btn viber" data-v>Deschide în Viber</button>' : ''}
@@ -422,7 +451,7 @@ function preview(q) {
       ${c?.phone ? `<button class="btn" data-w>${IC.wa}WhatsApp</button>` : ''}
       <button class="btn ghost" data-close>Închide</button></div>`);
   o.querySelector('[data-v]')?.addEventListener('click', () => { o.remove(); openViber(q); });
-  o.querySelector('[data-pdf]').onclick = () => sendPdf(q.point, q.invoices);
+  o.querySelector('[data-pdf]').onclick = () => pdfFor(q);
   o.querySelector('[data-c]').onclick = async () => { try { await navigator.clipboard.writeText(textFor(q)); toast('Text copiat'); } catch { toast('Copierea nu e permisă'); } };
   o.querySelector('[data-w]')?.addEventListener('click', () => { pendingConfirm = q.point; o.remove(); location.href = `https://wa.me/${L.normPhone(c.phone).replace('+', '')}?text=${encodeURIComponent(textFor(q))}`; });
 }
@@ -469,7 +498,8 @@ document.addEventListener('click', async e => {
     case 'unforce': S.forceRule = null; save(); render(); break;
     case 'viber': { const q = findQ(p); if (q) openViber(q); break; }
     case 'preview': { const q = findQ(p); if (q) preview(q); break; }
-    case 'pdf-q': { const q = findQ(p); if (q) sendPdf(q.point, q.invoices); break; }
+    case 'pdf-q': { const q = findQ(p); if (q) pdfFor(q); break; }
+    case 'pdf-n': { const n = networks().get(p); if (n) { const inv = n.points.flatMap(pt => { const c = S.report.clients.find(x => x.name === pt); return c ? L.classify(c, today(), S.settings, S.paid).due : []; }); sendPdf(n.name, inv, `Rețea · ${n.points.length} puncte de livrare`); } break; }
     case 'pdf-c': { const c = S.report.clients.find(x => x.name === p); if (c) sendPdf(c.name, L.classify(c, today(), S.settings, S.paid).due); break; }
     case 'db': drill = { b: +decodeURIComponent(b.dataset.k), s: null, c: null }; render(); scrollTo(0, 0); break;
     case 'ds': drill.s = +decodeURIComponent(b.dataset.k); render(); scrollTo(0, 0); break;
@@ -487,7 +517,9 @@ document.addEventListener('click', async e => {
     case 'paid': { const id = b.dataset.i; if (S.paid[id]) delete S.paid[id]; else S.paid[id] = { at: new Date().toISOString(), src: 'manual' }; save(); render(); break; }
     case 'cf': cfilter = b.dataset.k; render(); break;
     case 'tpl': {
-      const rows = [['punct', 'persoana_contact', 'telefon'], ...S.report.clients.map(c => { const ct = contactFor(c.name); return [c.name, ct?.name || '', ct?.phone || '']; })];
+      const rows = [['punct', 'persoana_contact', 'telefon'],
+        ...[...networks().values()].map(n => { const ct = S.contacts[n.key]; return ['rețea: ' + n.name, ct?.name || '', ct?.phone || '']; }),
+        ...S.report.clients.map(c => { const ct = contactFor(c.name); return [c.name, ct?.name || '', ct?.phone || '']; })];
       download('contacte_puncte.csv', '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n'), 'text/csv');
       break;
     }
@@ -536,7 +568,8 @@ document.addEventListener('input', e => {
   if (id) { const p = decodeURIComponent(id); S.contacts[p] ||= { name: '', phone: '' }; if (t.dataset.cn) S.contacts[p].name = t.value; else S.contacts[p].phone = t.value; save(); return; }
   if (t.dataset.set) { const k = t.dataset.set; const v = t.type === 'number' || t.tagName === 'SELECT' ? +t.value : t.value; if (t.type === 'number' && (!v || v < 1)) return; S.settings[k] = v; save(); }
 });
-document.addEventListener('change', e => { if (e.target.dataset.cp || e.target.dataset.cn) render(); });
+document.addEventListener('change', e => {
+  if (e.target.dataset.net) { S.netMode ||= {}; S.netMode[decodeURIComponent(e.target.dataset.net)] = e.target.checked; save(); render(); return; } if (e.target.dataset.cp || e.target.dataset.cn) render(); });
 
 $('#fPdf').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadPdf(f); };
 $('#fContacts').onchange = async e => {
@@ -546,7 +579,11 @@ $('#fContacts').onchange = async e => {
   if (ip < 0 || it < 0) { toast('Lipsesc coloanele „punct” și „telefon”'); return; }
   const names = S.report ? new Map(S.report.clients.map(c => [L.normName(c.name), c.name])) : new Map();
   let n = 0, miss = [];
-  for (const r of rows) { const raw = (r[ip] || '').trim(); if (!raw) continue; const key = names.get(L.normName(raw)) || raw; if (S.report && !names.has(L.normName(raw))) miss.push(raw); S.contacts[key] = { name: (r[in_] || '').trim(), phone: (r[it] || '').trim() }; n++; }
+  const nets = S.report ? new Map([...networks().values()].map(n => [L.normName(n.name), n.key])) : new Map();
+  for (const r of rows) { const raw = (r[ip] || '').trim(); if (!raw) continue;
+    const nm = raw.match(/^re[țţt]ea\s*:\s*(.+)$/i);
+    if (nm) { const nk = nets.get(L.normName(nm[1])) || 'net:' + L.normName(nm[1]); S.contacts[nk] = { name: (r[in_] || '').trim(), phone: (r[it] || '').trim() }; n++; continue; }
+    const key = names.get(L.normName(raw)) || raw; if (S.report && !names.has(L.normName(raw))) miss.push(raw); S.contacts[key] = { name: (r[in_] || '').trim(), phone: (r[it] || '').trim() }; n++; }
   save(); render();
   sheet(`<h2>Contacte importate: ${n}</h2>${miss.length ? `<div class="notice">${miss.length} puncte nu există în raportul curent (păstrate pentru rapoartele viitoare):<br>${miss.slice(0, 10).map(esc).join('<br>')}</div>` : '<div class="notice ok">Toate punctele corespund raportului.</div>'}<button class="btn" data-close>Închide</button>`);
 };

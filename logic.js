@@ -69,8 +69,13 @@ export function buildMessage(item, suppliers, contact, s) {
   const L = [];
   L.push(`Bună ziua${contact?.name ? ', ' + contact.name : ''}!`);
   L.push('');
-  L.push(`Vă reamintim despre facturile cu termen de plată depășit pentru punctul:`);
-  L.push(`*${item.point}*`);
+  if (item.isNet) {
+    L.push(`Vă reamintim despre facturile cu termen de plată depășit pentru rețeaua:`);
+    L.push(`*${item.label}* — ${item.points.length} ${item.points.length === 1 ? 'punct' : 'puncte'} de livrare`);
+  } else {
+    L.push(`Vă reamintim despre facturile cu termen de plată depășit pentru punctul:`);
+    L.push(`*${item.point}*`);
+  }
   const by = {};
   item.invoices.forEach(i => (by[i.supplier] ||= []).push(i));
   L.push('');
@@ -118,3 +123,36 @@ export function parseCsv(text) {
 export const normName = s => s.toLowerCase().replace(/[^a-z0-9ăâîșşțţа-я]/gi, '');
 
 export const overdueDays = (invDate, today, s) => Math.max(0, ageDays(invDate, today) - s.term);
+
+// ---------- rețele: un client cu mai multe puncte de livrare ----------
+const LEGAL = /^(.*?\b(?:S\.?R\.?L|S\.?A|I\.?I|Î\.?I|I\.?M|Î\.?M|Î\.?C\.?S|I\.?C\.?S)\b\.?)/i;
+export function companyOf(name) {
+  const m = name.match(LEGAL);
+  const c = m ? m[1] : name.split(/[\/,]/)[0];
+  return c.replace(/\s+/g, ' ').trim();
+}
+export function buildNetworks(report) {
+  const m = new Map();
+  for (const c of report.clients) {
+    const k = 'net:' + normName(companyOf(c.name));
+    if (!m.has(k)) m.set(k, { key: k, name: companyOf(c.name), points: [] });
+    m.get(k).points.push(c.name);
+  }
+  return new Map([...m].filter(([, v]) => v.points.length > 1));
+}
+// unește punctele unei rețele într-un singur element de coadă
+export function mergeNetworks(queue, networks, netMode) {
+  const byPoint = new Map(); networks.forEach(n => n.points.forEach(p => byPoint.set(p, n)));
+  const out = [], acc = new Map();
+  for (const q of queue) {
+    const n = byPoint.get(q.point);
+    if (!n || netMode[n.key] === false) { out.push(n ? { ...q, netKey: n.key } : q); continue; }
+    let g = acc.get(n.key);
+    if (!g) { g = { point: n.key, label: n.name, isNet: true, netKey: n.key, points: [], invoices: [], total: 0, maxAge: 0, maxOver: 0, netSize: n.points.length }; acc.set(n.key, g); out.push(g); }
+    g.points.push(q.point);
+    g.invoices.push(...q.invoices.map(i => ({ ...i, point: q.point })));
+    g.total += q.total; g.maxAge = Math.max(g.maxAge, q.maxAge); g.maxOver = Math.max(g.maxOver, q.maxOver);
+  }
+  out.forEach(g => g.isNet && g.invoices.sort((a, b) => a.supplier - b.supplier || a.date.localeCompare(b.date)));
+  return out.sort((a, b) => (a.label || a.point).localeCompare(b.label || b.point, 'ro', { sensitivity: 'base' }));
+}

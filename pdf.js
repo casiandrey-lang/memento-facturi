@@ -15,7 +15,7 @@ async function b64(url) {
   return btoa(s);
 }
 
-export async function makeInvoicePdf({ point, invoices, suppliers, settings, reportDate }) {
+export async function makeInvoicePdf({ point, invoices, suppliers, settings, reportDate, note }) {
   if (!window.jspdf) await loadScript(JSPDF);
   if (!fonts) fonts = await Promise.all([b64(FONT + 'DejaVuSans.ttf'), b64(FONT + 'DejaVuSans-Bold.ttf')]);
   const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
@@ -33,6 +33,7 @@ export async function makeInvoicePdf({ point, invoices, suppliers, settings, rep
   doc.setFont('DV', 'bold'); doc.setFontSize(16); doc.setTextColor(17);
   const title = doc.splitTextToSize(point, R - M); doc.text(title, M, y); y += title.length * 7;
   doc.setFont('DV', 'normal'); doc.setFontSize(9); doc.setTextColor(90);
+  if (note) { doc.text(doc.splitTextToSize(note, R - M), M, y); y += 5; }
   doc.text(`Generat: ${fmtDate(iso(new Date()))} · Date conform raportului din ${fmtDate(reportDate)}`, M, y); y += 4;
   y += 2; rule(0.6, 17); y += 8;
 

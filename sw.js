@@ -1,4 +1,4 @@
-const C = 'memento-v5';
+const C = 'memento-v6';
 const CORE = ['./', 'index.html', 'app.js', 'store.js', 'parser.js', 'logic.js', 'pdf.js', 'manifest.webmanifest', 'icon.svg',
   'vendor/fonts/fonts.css', 'vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => Promise.allSettled(CORE.map(u => c.add(u)))).then(() => self.skipWaiting())));
