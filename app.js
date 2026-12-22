@@ -66,7 +66,10 @@ function currentQueue() {
   const d = today();
   const forced = S.forceRule?.date === todayIso() ? S.forceRule.rule : null;
   const rule = forced || L.dayRule(d, S.settings);
-  return { rule, forced: !!forced, queue: L.mergeNetworks(L.buildQueue(S.report, d, S.settings, S.paid, rule), networks(), S.netMode || {}) };
+  const queue = L.mergeNetworks(L.buildQueue(S.report, d, S.settings, S.paid, rule), networks(), S.netMode || {});
+  // câte puncte ale rețelei nu au deloc facturi cu termen depășit
+  queue.forEach(q => { if (q.isNet) q.cleanPoints = networks().get(q.netKey).points.filter(pt => { const c = S.report.clients.find(x => x.name === pt); return c && !q.points.includes(pt) && !c.noDetail && !c.invoices.some(i => !S.paid[i.id] && L.ageDays(i.date, d) > S.settings.term); }).length; });
+  return { rule, forced: !!forced, queue };
 }
 let netCache = null;
 function networks() { if (!netCache || netCache.r !== S.report) netCache = { r: S.report, m: L.buildNetworks(S.report) }; return netCache.m; }
@@ -290,7 +293,7 @@ function vClients() {
   if (filter) nets = nets.filter(n => L.normName(n.name + ' ' + n.points.join(' ')).includes(L.normName(filter)));
   if (nets.length) {
     h += `<div class="section-h"><h2>Rețele · ${nets.length}</h2><span class="sub">mesaj și PDF comun</span></div><div class="card" style="padding:0 var(--sp4);margin-bottom:var(--sp3)">` + nets.map(n => {
-      const pts = ptsOf(n), ct = S.contacts[n.key], id = encodeURIComponent(n.key), on = S.netMode?.[n.key] !== false;
+      const pts = ptsOf(n), ct = S.contacts[n.key], id = encodeURIComponent(n.key), on = S.netMode?.[n.key] === true;
       const sumOf = c => (cfilter === 'due' ? unpaidOver(c) : c.invoices.filter(i => !S.paid[i.id])).reduce((t, i) => t + i.amount, 0);
       const tot = pts.reduce((t, c) => t + sumOf(c), 0), nOv = pts.reduce((t, c) => t + unpaidOver(c).length, 0);
       return `<details class="cl" data-k="n:${id}"><summary><div style="flex:1;min-width:0"><div style="font-weight:600;overflow-wrap:anywhere">${esc(n.name)}</div>
